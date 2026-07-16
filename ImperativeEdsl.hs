@@ -1,6 +1,8 @@
 module ImperativeEdsl
     ( Store
     , Action
+    , initial
+    , run
     , peek
     , poke
     , poke2
@@ -30,6 +32,18 @@ import qualified Data.Set as S (Set, fromList)
 
 type Store k v a = (M.Map k v, a)
 type Action k v a b = Store k v a -> Store k v b
+
+initial :: Store k v ()
+initial = (M.empty, ())
+
+run
+    :: Ord k
+    => Action k v a b
+    -> Store k v a
+    -> Store k v b
+run f (s0, x) = (s1, y) where
+    (ds0, y) = f (s0, x)
+    s1 = M.union ds0 s0
 
 peek :: Ord k => k -> Action k v a v
 peek k (s, _) = (M.empty, s ! k)
@@ -98,8 +112,7 @@ merge2 op f g (s0, x) = (M.union ds1 ds0, op y z) where
     (ds1, z) = g (s1, x)
 
 mergeN :: Ord k => [Action k v t a] -> Action k v t [a]
-mergeN actions = foldr step (load []) actions where
-    step a acc = merge2 (\x xs -> x:xs) a acc
+mergeN actions = foldr (merge2 (:)) (load []) actions
 
 call :: Action k v a b -> Action k v a b
 call p (s0, x) = (M.empty, y) where
