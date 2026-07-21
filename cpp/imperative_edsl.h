@@ -80,6 +80,21 @@ Action<K, V, A, unit> poke2(const K& k, const V& v) {
 }
 
 template<typename K, typename V, typename A>
+Action<K, V, A, bool> exists(const K& k) {
+    return [k](const Store<K, V, A>& s) -> Store<K, V, bool> {
+        return Store<K, V, bool>({}, s.memory.find(k) != s.memory.end());
+    };
+}
+
+template<typename K, typename V, typename A>
+Action<K, V, A, V> peek2(const K& k, const V& defaultValue) {
+    return [k, defaultValue](const Store<K, V, A>& s) -> Store<K, V, V> {
+        auto it = s.memory.find(k);
+        return Store<K, V, V>({}, it != s.memory.end() ? it->second : defaultValue);
+    };
+}
+
+template<typename K, typename V, typename A>
 Action<K, V, A, V> peeki(const Action<K, V, A, K>& getKey) {
     return [getKey](const Store<K, V, A>& s) -> Store<K, V, V> {
         auto [ds, k] = getKey(s);

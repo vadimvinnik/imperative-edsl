@@ -26,7 +26,7 @@ module ImperativeEdsl
     , while
 ) where
 
-import qualified Data.Map as M (Map, empty, singleton, union, withoutKeys, restrictKeys)
+import qualified Data.Map as M (Map, empty, member, findWithDefault, singleton, union, withoutKeys, restrictKeys)
 import Data.Map ((!))
 import qualified Data.Set as S (Set, fromList)
 
@@ -53,6 +53,12 @@ poke k (_, x) = (M.singleton k x, ())
 
 poke2 :: Ord k => k -> v -> Action k v a ()
 poke2 k x (s, _) = (M.singleton k x, ())
+
+exists :: Ord k => k -> Action k v a Bool
+exists k (s, _) = (M.empty, M.member k s)
+
+peek2 :: Ord k => k -> v -> Action k v a v
+peek2 k def (s, _) = (M.empty, M.findWithDefault def k s)
 
 peeki :: Ord k => Action k v a k -> Action k v a v
 peeki getKey (s, x) = (ds, s ! k) where
