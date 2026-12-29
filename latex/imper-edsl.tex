@@ -217,9 +217,9 @@ fromList [("count", 4), ("max", 40), ("min", 10), ("i", 10)].
 
 Всюду в дальнейшем примем следующую семантику императивных действий разрабатываемой~ВМ, которую будем называть семантикой дельты. Пусть
 \lstinline!(m, a) :: Store k v a!~---
-начальное состояние, \lstinline!act :: Action k v a b!~--- императивное действие, и пусть \lstinline!(dm, b) = act (m, a)!~--- результат этого
-действия на данном начальном состоянии.  Тогда первый компонент результата,~\lstinline!dm!, есть \emph{изменение} памяти (а не полное новое состояние памяти),
-т.е. \lstinline!dm! состоит из пар <<ключ--значение>>, которые действие~\lstinline!act! обновляет.  Именно такой подход к моделированию семантики императивных
+начальное состояние, \lstinline!act :: Action k v a b!~--- императивное действие, и пусть \lstinline!(d, b) = act (m, a)!~--- результат этого
+действия на данном начальном состоянии.  Тогда первый компонент результата,~\lstinline!d!, есть \emph{изменение} памяти (а не полное новое состояние памяти),
+т.е. \lstinline!d! состоит из пар <<ключ--значение>>, которые действие~\lstinline!act! обновляет.  Именно такой подход к моделированию семантики императивных
 программ и их композиций принят в работах~\cite{redko1978compositions, redko1979foundations, redko1981semantic}, где соответствующая математическая конструкция
 названа \emph{именным множеством}.
 
@@ -254,10 +254,10 @@ run
     -> Store k v a
     -> Store k v b
 run f (m0, x) = (m1, y) where
-    (dm0, y) = f (m0, x)
-    m1 = M.union dm0 m0
+    (d0, y) = f (m0, x)
+    m1 = M.union d0 m0
 \end{lstlisting}
-Функция \lstinline!run! получает императивное действие и начальное состояние, вычисляет это действие, получая дельту \lstinline!dm0! и новое значение рабочего
+Функция \lstinline!run! получает императивное действие и начальное состояние, вычисляет это действие, получая дельту \lstinline!d0! и новое значение рабочего
 регистра \lstinline!y!, после чего применяет дельту к исходному состоянию памяти с помощью \lstinline!Data.Map.union!\footnote{Эта функция объединяет два
 ассоциативных массива, причём при совпадении ключей предпочтение отдаётся значениям из первого аргумента. Порядок аргументов функции может показаться
 контринтуитивным, но он хорошо согласуется с принятым в теории категорий порядком записи композиции морфизмов (первый морфизм справа, второй слева).  В нашем
@@ -267,9 +267,9 @@ run f (m0, x) = (m1, y) where
 
 Рассмотрим теперь композицию двух императивных действий.  Пусть даны два действия, \lstinline{p}~и~\lstinline{q}, и требуется выполнить их по порядку из
 исходного состояния \lstinline{(m0, x)}. Действие~\lstinline{p} вырабатывает новое значение рабочего регистра~\lstinline{y} и изменение состояния
-памяти~\lstinline{dm0}. На вход действия~\lstinline{q} должно поступить новое полное состояние: результат~\lstinline{m1} наложения изменений~\lstinline{dm0} на
-исходную память~\lstinline{m0} вместе со значением~\lstinline{y}. Пусть \lstinline!(dm1, z) = q (m1, y)!~--- результат второго действия. Тогда результатом
-работы композита <<\lstinline!q! после~\lstinline!p!>> должна стать пара: наложение изменений~\lstinline!dm0! и~\lstinline!dm1! (с приоритетом второго при
+памяти~\lstinline{d0}. На вход действия~\lstinline{q} должно поступить новое полное состояние: результат~\lstinline{m1} наложения изменений~\lstinline{d0} на
+исходную память~\lstinline{m0} вместе со значением~\lstinline{y}. Пусть \lstinline!(d1, z) = q (m1, y)!~--- результат второго действия. Тогда результатом
+работы композита <<\lstinline!q! после~\lstinline!p!>> должна стать пара: наложение изменений~\lstinline!d0! и~\lstinline!d1! (с приоритетом второго при
 совпадении ключей) и значение рабочего регистра~\lstinline!z!.  Отсюда получаем следующее определение композиции \lstinline{after}:
 \begin{lstlisting}
 after
@@ -277,10 +277,10 @@ after
     => Action k v b c
     -> Action k v a b
     -> Action k v a c
-after g f (m0, x) = (M.union dm1 dm0, z) where
-    (dm0, y) = f (m0, x)
-    m1 = M.union dm0 m0
-    (dm1, z) = g (m1, y)
+after g f (m0, x) = (M.union d1 d0, z) where
+    (d0, y) = f (m0, x)
+    m1 = M.union d0 m0
+    (d1, z) = g (m1, y)
 \end{lstlisting}
 
 Ключевое значение для дальнейшего изложения имеет следующая лемма о согласованности \lstinline{run} и \lstinline{after}, доказательство которой приводить
@@ -353,7 +353,7 @@ exists k (m, _) = (M.empty, M.member k m)
 умолчанию (второй аргумент)~--- в противном случае:
 \begin{lstlisting}
 peek2 :: Ord k => k -> v -> Action k v a v
-peek2 k def (m, _) = (M.empty, M.findWithDefault def k m)
+peek2 k v0 (m, _) = (M.empty, M.findWithDefault v0 k m)
 \end{lstlisting}
 
 Эти примитивы позволяют писать более идиоматичный код, не заботясь о неопределённом поведении при обращении к отсутствующему ключу.
@@ -412,10 +412,10 @@ ignore = load ()
 
 Перейдём теперь к композиции, которая погружает в императивную среду чистую функцию от двух аргументов. Пусть дана чистая функция \lstinline!f :: a -> b -> c!.
 Её можно погрузить в императивную среду следующим образом. Пусть императивное действие \lstinline!p! вычисляет в рабочем регистре значение \lstinline!x! типа
-\lstinline!a! и, вообще говоря, меняет состояние памяти~--- даёт дельту~\lstinline!dm0!. Затем императивное действие~\lstinline!q! (выполняемое в состоянии,
-когда дельта~\lstinline!dm0! наложена на исходную память) таким же образом вычисляет значение~\lstinline!y! типа~\lstinline!b! и производит изменение
-памяти~\lstinline!dm1!. Тогда результатом композиции становится: в рабочем регистре~--- применение функции~\lstinline!f! к вычисленным аргументам, т.е. значение
-\lstinline!(f x y)!, и совокупное изменение памяти \lstinline!(union dm1 dm0)!. Отсюда получаем определение композиции:
+\lstinline!a! и, вообще говоря, меняет состояние памяти~--- даёт дельту~\lstinline!d0!. Затем императивное действие~\lstinline!q! (выполняемое в состоянии,
+когда дельта~\lstinline!d0! наложена на исходную память) таким же образом вычисляет значение~\lstinline!y! типа~\lstinline!b! и производит изменение
+памяти~\lstinline!d1!. Тогда результатом композиции становится: в рабочем регистре~--- применение функции~\lstinline!f! к вычисленным аргументам, т.е. значение
+\lstinline!(f x y)!, и совокупное изменение памяти \lstinline!(union d1 d0)!. Отсюда получаем определение композиции:
 \begin{lstlisting}
 merge2
     :: Ord k
@@ -423,10 +423,10 @@ merge2
     -> Action k v t a
     -> Action k v t b
     -> Action k v t c
-merge2 op f g (m0, x) = (M.union dm1 dm0, op y z) where
-    (dm0, y) = f (m0, x)
-    m1 = M.union dm0 m0
-    (dm1, z) = g (m1, x)
+merge2 op f g (m0, x) = (M.union d1 d0, op y z) where
+    (d0, y) = f (m0, x)
+    m1 = M.union d0 m0
+    (d1, z) = g (m1, x)
 \end{lstlisting}
 Обратим внимание, что оба действия-аргумента \lstinline!merge2! получают одно и то же начальное значение рабочего регистра \lstinline!x!, но память для второго
 действия уже содержит изменения, произведённые первым. Это соответствует семантике последовательного выполнения, принятой в императивных языках: побочные
@@ -442,24 +442,24 @@ merge2 op f g (m0, x) = (M.union dm1 dm0, op y z) where
 
 Пусть \lstinline!getKey!~--- императивное действие, вычисляющее в рабочем регистре значение типа~\lstinline!k! (т.е. того типа, который используется в качестве
 ключа в \lstinline!Data.Map!, играя роль адреса). Композиция \lstinline!peeki! (i от англ. indirect) должна в текущем состоянии выполнить
-действие~\lstinline!getKey!, получить адрес~\lstinline!k! и изменение памяти~\lstinline!dm!, затем извлечь из памяти значение по этому адресу, загрузить его в
-рабочий регистр и сохранить эффект~\lstinline!dm!.
+действие~\lstinline!getKey!, получить адрес~\lstinline!k! и изменение памяти~\lstinline!d!, затем извлечь из памяти значение по этому адресу, загрузить его в
+рабочий регистр и сохранить эффект~\lstinline!d!.
 \begin{lstlisting}
 peeki
     :: Ord k
     => Action k v a k
     -> Action k v a v
-peeki getKey (m, x) = (dm, m ! k) where
-    (dm, k) = getKey (m, x)
+peeki getKey (m, x) = (d, m ! k) where
+    (d, k) = getKey (m, x)
 \end{lstlisting}
 
 Похожим образом определяется композиция \lstinline!pokei!. Будучи запущенной в состоянии {\lstinline!(m, x)!}, она вычисляет ключ~\lstinline!k! с помощью
 вспомогательного императивного действия \lstinline!getKey!, затем помещает текущее значение рабочего регистра~\lstinline!x! в память по адресу~\lstinline!k! и
-сохраняет эффект~\lstinline!dm!, произведённый действием \lstinline!getKey!.
+сохраняет эффект~\lstinline!d!, произведённый действием \lstinline!getKey!.
 \begin{lstlisting}
 pokei :: Ord k => Action k v v k -> Action k v v ()
-pokei getKey (m, x) = (M.union (M.singleton k x) dm, ()) where
-    (dm, k) = getKey (m, x)
+pokei getKey (m, x) = (M.union (M.singleton k x) d, ()) where
+    (d, k) = getKey (m, x)
 \end{lstlisting}
 
 Обратим внимание, что \lstinline!peek! и \lstinline!poke! (с фиксированными адресами) представляют собой действия-примитивы, тогда как \lstinline!peeki! и
@@ -493,8 +493,8 @@ pokei (peek "i" #> dip1 (\i -> "m_" ++ show i))
 значит сохранить выработанное этим действием новое значение рабочего регистра, но полностью проигнорировать изменение памяти.
 \begin{lstlisting}
 call :: Action k v a b -> Action k v a b
-call p (s0, x) = (M.empty, y) where
-    (_, y) = p (s0, x)
+call p (m0, x) = (M.empty, y) where
+    (_, y) = p (m0, x)
 \end{lstlisting}
 Стоит подчеркнуть сходство между определённой здесь композицией \lstinline!call! и операцией левого умножения условия на оператор (другое название~~~
 прогнозирование) В.\,М.\,Глушкова~\cite[с.~117]{glushkov1978algebra}--- с тем лишь отличием, что в САА операция левого умножения применяется лишь к условиям
@@ -508,16 +508,16 @@ hiding
     => [k]
     -> Action k v a b
     -> Action k v a b
-hiding ks action (s0, x) = (M.withoutKeys dm (S.fromList ks), y) where
-    (dm, y) = action (s0, x)
+hiding ks p (m0, x) = (M.withoutKeys d (S.fromList ks), y) where
+    (d, y) = p (m0, x)
 
 keeping
     :: Ord k
     => [k]
     -> Action k v a b
     -> Action k v a b
-keeping ks action (s0, x) = (M.restrictKeys dm (S.fromList ks), y) where
-    (dm, y) = action (s0, x)
+keeping ks p (m0, x) = (M.restrictKeys d (S.fromList ks), y) where
+    (d, y) = p (m0, x)
 \end{lstlisting}
 Композиция \lstinline[deletekeywords={hiding}]!hiding! исключает из результирующей дельты все изменения, касающиеся указанных ключей. Это полезно, когда нужно
 выполнить действие, но <<спрятать>> его влияние на определённые ячейки памяти~--- например, при использовании временных переменных, которые не должны быть видны
@@ -549,12 +549,12 @@ hiding ["t"] (
 композиция \lstinline{mergeN} должна применять действия $\texttt{p}_i$ последовательно, накапливая изменения памяти, и собрать выработанные ими значения
 рабочего регистра в список.  Рекуррентное определение этого процесса выглядит следующим образом:
 \begin{lstlisting}[escapeinside={(*@}{@*)}]
-(dm(*@$_i$@*), y(*@$_i$@*)) = p(*@$_i$@*) (m(*@$_i$@*), x)
-m(*@$_{i+1}$@*) = dm(*@$_i$@*) `union` m(*@$_i$@*)
+(d(*@$_i$@*), y(*@$_i$@*)) = p(*@$_i$@*) (m(*@$_i$@*), x)
+m(*@$_{i+1}$@*) = d(*@$_i$@*) `union` m(*@$_i$@*)
 \end{lstlisting}
 Общий результат:
 \begin{lstlisting}[escapeinside={(*@}{@*)}]
-dm = (dm(*@$_n$@*) `union` dm(*@$_{n-1}$@*) `union` ... `union` dm(*@$_1$@*), [y(*@$_1$@*), y(*@$_2$@*), ..., y(*@$_n$@*)])
+d = (d(*@$_n$@*) `union` d(*@$_{n-1}$@*) `union` ... `union` d(*@$_1$@*), [y(*@$_1$@*), y(*@$_2$@*), ..., y(*@$_n$@*)])
 \end{lstlisting}
 
 Композицию \lstinline!mergeN! легко реализовать в терминах уже определённых композиций и стандартных функций. Базу рекурсии составляет пустой список действий,
@@ -565,7 +565,7 @@ mergeN
     :: Ord k
     => [Action k v t a]
     -> Action k v t [a]
-mergeN actions = foldr (merge2 (:)) (load []) actions
+mergeN ps = foldr (merge2 (:)) (load []) ps
 \end{lstlisting}
 
 Композиция \lstinline!call!, определённая выше, соответствовала вызову подпрограммы с локализацией всех производимых ею эффектов. Естественным обобщением этой
@@ -580,7 +580,7 @@ callN
     :: Ord k
     => [Action k v t a]
     -> Action k v t [a]
-callN actions = mergeN (map call actions)
+callN ps = mergeN (map call ps)
 \end{lstlisting}
 
 Построенная выше композиция \lstinline!after! и её инфиксный синоним \lstinline!#>! обеспечивает последовательное выполнение двух императивных действий.
@@ -620,30 +620,30 @@ branch
     -> Action k v a b
     -> Action k v a b
     -> Action k v a b
-branch c p q (s0, x) = (M.union dm1 dm0, y) where
-    (dm0, b) = c (s0, x)
-    s1 = M.union dm0 s0
+branch c p q (m0, x) = (M.union d1 d0, y) where
+    (d0, b) = c (m0, x)
+    m1 = M.union d0 m0
     r = if b then p else q
-    (dm1, y) = r (s1, x)
+    (d1, y) = r (m1, x)
 \end{lstlisting}
 Обратим внимание, что дельта, возвращаемая \lstinline!branch!, представляет собой объединение дельты, полученной от вычисления условия \lstinline!c!, и дельты
 от выполненной ветви. Это соответствует естественной семантике: побочные эффекты вычисления условия сохраняются независимо от того, какая ветвь будет выполнена.
 
 Композиция \lstinline!while! на каждой итерации вычисляет (с побочным эффектом) условие~\lstinline!c! и, в случае его
-истинности, выполняет действие \lstinline!body!, после чего повторяет данную процедуру с начала. Естественно, для того, чтобы действие \lstinline!body! можно
-было выполнять подряд многократно, тип рабочего регистра на входе и выходе \lstinline!body! должен совпадать.
+истинности, выполняет действие \lstinline!p!, после чего повторяет данную процедуру с начала. Естественно, для того, чтобы действие \lstinline!p! можно
+было выполнять подряд многократно, тип рабочего регистра на входе и выходе \lstinline!p! должен совпадать.
 \begin{lstlisting}
 while
     :: Ord k
     => Action k v a Bool
     -> Action k v a a
     -> Action k v a a
-while c body =
-    let loop = branch c (body #> loop) nop
-    in loop
+while c p =
+    let w = branch c (p #> w) nop
+    in w
 \end{lstlisting}
-Определение \lstinline!while! через \lstinline!branch! демонстрирует, как композиции могут выражаться одна через другую. Здесь \lstinline!loop!~--- рекурсивно
-определённое действие, которое сначала проверяет условие; если оно истинно, выполняет \lstinline!body!, затем снова вызывает \lstinline!loop!, а если ложно~---
+Определение \lstinline!while! через \lstinline!branch! демонстрирует, как композиции могут выражаться одна через другую. Здесь \lstinline!w!~--- рекурсивно
+определённое действие, которое сначала проверяет условие; если оно истинно, выполняет \lstinline!p!, затем снова вызывает \lstinline!w!, а если ложно~---
 завершается с помощью \lstinline!nop!. Благодаря ленивой семантике Haskell такое рекурсивное определение корректно и не приводит к зацикливанию.
 
 Покажем пример использования этой композиции. Пусть требуется просуммировать все элементы массива, хранящегося в памяти по ключам \lstinline!"m_0"!,
@@ -739,23 +739,23 @@ fibonacciList n =
 
 \begin{lstlisting}
 arrayIndex :: String -> Int -> String
-arrayIndex s i = s ++ "[" ++ (show i) ++ "]"
+arrayIndex a i = a ++ "[" ++ (show i) ++ "]"
 
 toArray :: String -> Action String a [a] Int
-toArray s (m0, xs) = let
-    actions = zipWith f xs [0..]
-    f x i = poke2 (arrayIndex s i) x
-  in (mergeN actions #> load (length xs)) (m0, xs)
+toArray a (m0, xs) = let
+    ps = zipWith f xs [0..]
+    f x i = poke2 (arrayIndex a i) x
+  in (mergeN ps #> load (length xs)) (m0, xs)
 
 fromArray :: String -> Action String a Int [a]
-fromArray s (m0, n) = let
-    actions = map f [0 .. n-1]
-    f i = peek (arrayIndex s i)
-  in (mergeN actions) (m0, n)
+fromArray a (m0, n) = let
+    ps = map f [0 .. n-1]
+    f i = peek (arrayIndex a i)
+  in (mergeN ps) (m0, n)
 
 arrayItemRef :: String -> String -> Action k Int a String
-arrayItemRef arrayName indexName =
-    peek indexName #> dip1 (arrayIndex arrayName)
+arrayItemRef a i =
+    peek i #> dip1 (arrayIndex a)
 \end{lstlisting}
 
 Их назначение таково:
@@ -880,15 +880,15 @@ using Action = std::function<Store<K, V, B>(const Store<K, V, A>&)>;
 совпадении ключей приоритет имела дельта. В C++ эта операция реализуется следующей вспомогательной функцией:
 \begin{lstlisting}[language=C++]
 template<typename K, typename V>
-std::map<K, V> unionl(const std::map<K, V>& m1, const std::map<K, V>& m2) {
-    std::map<K, V> result = m2;
-    for (const auto& [k, v] : m1) {
-        result[k] = v;
+std::map<K, V> unionl(const std::map<K, V>& m2, const std::map<K, V>& m1) {
+    std::map<K, V> r = m1;
+    for (const auto& [k, v] : m2) {
+        r[k] = v;
     }
-    return result;
+    return r;
 }
 \end{lstlisting}
-Эта функция соответствует операции \lstinline!Data.Map.union! в Haskell: левый аргумент имеет приоритет над правым.
+Эта функция соответствует операции \lstinline!Data.Map.union! в Haskell: левый аргумент имеет приоритет над правым.  Имена параметров при этом отражают не порядок аргументов, а хронологию: \lstinline!m1!~--- более ранний (базовый) ассоциативный массив, \lstinline!m2!~--- накладываемое на него изменение.  Все вызовы \lstinline!unionl! в листингах ниже передают первым аргументом более позднее изменение (дельту), а вторым~--- предшествующее ему состояние.
 
 Легко видеть, что реализация последовательной композиции двух императивных действий на языке C++ повторяет код на Haskell с точностью до накладываемых языком
 синтаксических различий.
@@ -899,15 +899,15 @@ Action<K, V, A, C> operator>>(
     const Action<K, V, B, C>& g
 ) {
     return [f, g](const Store<K, V, A>& s0) -> Store<K, V, C> {
-        const auto [dm0, y] = f(s0);
-        const auto s1 = Store<K, V, B>(unionl(dm0, s0.memory), y);
-        const auto [dm1, z] = g(s1);
-        return Store<K, V, C>(unionl(dm1, dm0), z);
+        const auto [d0, y] = f(s0);
+        const auto s1 = Store<K, V, B>(unionl(d0, s0.memory), y);
+        const auto [d1, z] = g(s1);
+        return Store<K, V, C>(unionl(d1, d0), z);
     };
 }
 \end{lstlisting}
-Сначала выполняется действие \lstinline!f!, его дельта \lstinline!dm0! накладывается на исходную память, затем в полученном состоянии выполняется \lstinline!g!,
-и результирующая дельта строится как объединение \lstinline!dm1! и \lstinline!dm0! с приоритетом \lstinline!dm1!.
+Сначала выполняется действие \lstinline!f!, его дельта \lstinline!d0! накладывается на исходную память, затем в полученном состоянии выполняется \lstinline!g!,
+и результирующая дельта строится как объединение \lstinline!d1! и \lstinline!d0! с приоритетом \lstinline!d1!.
 
 Композиция \lstinline!dip1!, погружающая чистую функцию в императивную среду, реализуется тривиально:
 \begin{lstlisting}[language=C++]
@@ -929,10 +929,10 @@ Action<K, V, T, C> merge2(
     const Action<K, V, T, B>& g
 ) {
     return [op, f, g](const Store<K, V, T>& s0) -> Store<K, V, C> {
-        auto [dm0, y] = f(s0);
-        auto s1 = Store<K, V, T>(unionl(dm0, s0.memory), s0.value);
-        auto [dm1, z] = g(s1);
-        return Store<K, V, C>(unionl(dm1, dm0), op(y, z));
+        auto [d0, y] = f(s0);
+        auto s1 = Store<K, V, T>(unionl(d0, s0.memory), s0.value);
+        auto [d1, z] = g(s1);
+        return Store<K, V, C>(unionl(d1, d0), op(y, z));
     };
 }
 \end{lstlisting}
@@ -948,22 +948,22 @@ Action<K, V, T, C> merge2(
 \begin{lstlisting}[language=C++]
 template<typename K, typename V, typename A>
 Action<K, V, A, A> while_do(
-    const Action<K, V, A, bool>& condition,
-    const Action<K, V, A, A>& body
+    const Action<K, V, A, bool>& c,
+    const Action<K, V, A, A>& p
 ) {
-    return [condition, body](const Store<K, V, A>& s0) -> Store<K, V, A> {
-        Store<K, V, A> current = s0;
-        std::map<K, V> totalDelta {};
+    return [c, p](const Store<K, V, A>& s0) -> Store<K, V, A> {
+        Store<K, V, A> s = s0;
+        std::map<K, V> d {};
         while (true) {
-            auto [dmCond, b] = condition(current);
-            totalDelta = unionl(dmCond, totalDelta);
+            auto [d0, b] = c(s);
+            d = unionl(d0, d);
             if (!b) {
-                return Store<K, V, A>(totalDelta, current.value);
+                return Store<K, V, A>(d, s.value);
             }
-            auto s1 = Store<K, V, A>(unionl(dmCond, current.memory), current.value);
-            auto [dmBody, y] = body(s1);
-            totalDelta = unionl(dmBody, totalDelta);
-            current = Store<K, V, A>(unionl(dmBody, s1.memory), y);
+            auto s1 = Store<K, V, A>(unionl(d0, s.memory), s.value);
+            auto [d1, y] = p(s1);
+            d = unionl(d1, d);
+            s = Store<K, V, A>(unionl(d1, s1.memory), y);
         }
     };
 }
@@ -1025,15 +1025,15 @@ instance Ord k => Monad (ImperativeM k v) where
     return x = ImperativeM (\_ -> (M.empty, x))
 
     act >>= f = ImperativeM (\m ->
-        let (dm0, x) = runImperativeM act m
-            m1 = M.union dm0 m
-            (dm1, y) = runImperativeM (f x) m1
-        in (M.union dm1 dm0, y))
+        let (d0, x) = runImperativeM act m
+            m1 = M.union d0 m
+            (d1, y) = runImperativeM (f x) m1
+        in (M.union d1 d0, y))
 \end{lstlisting}
 
 Операция \lstinline!return! помещает значение в рабочий регистр, не производя никаких изменений в памяти. Операция \lstinline!>>=! (bind) выполняет первое
-действие, получая дельту \lstinline!dm0! и значение \lstinline!x!, накладывает дельту на память, затем применяет функцию \lstinline!f! к \lstinline!x! и
-выполняет полученное действие, получая дельту \lstinline!dm1! и значение \lstinline!y!, после чего объединяет дельты. Это в точности соответствует семантике
+действие, получая дельту \lstinline!d0! и значение \lstinline!x!, накладывает дельту на память, затем применяет функцию \lstinline!f! к \lstinline!x! и
+выполняет полученное действие, получая дельту \lstinline!d1! и значение \lstinline!y!, после чего объединяет дельты. Это в точности соответствует семантике
 композиции \lstinline!after! из EDSL.
 
 Теперь установим изоморфизм между \lstinline!Action! и \lstinline!ImperativeM!. Действие типа \lstinline!Action k v a b! преобразуется в функцию, которая по
@@ -1041,16 +1041,16 @@ instance Ord k => Monad (ImperativeM k v) where
 \begin{lstlisting}
 toImperativeM :: Action k v a b -> a -> ImperativeM k v b
 toImperativeM act a = ImperativeM (\m ->
-    let (dm, b) = act (m, a)
-    in (dm, b))
+    let (d, b) = act (m, a)
+    in (d, b))
 \end{lstlisting}
 
 Обратное преобразование восстанавливает действие EDSL из монадического вычисления:
 \begin{lstlisting}
 fromImperativeM :: (a -> ImperativeM k v b) -> Action k v a b
 fromImperativeM f (m, a) =
-    let (dm, b) = runImperativeM (f a) m
-    in (dm, b)
+    let (d, b) = runImperativeM (f a) m
+    in (d, b)
 \end{lstlisting}
 
 В обоих преобразованиях дельта остаётся дельтой, а полное состояние для следующего шага вычисляется снаружи, как и в исходном EDSL. Таким образом,
@@ -1074,10 +1074,10 @@ after
     -> Action k v a b
     -> Action k v a c
 after g f (m, a) =
-    let (dm0, b) = f (m, a)
-        m1 = M.union dm0 m
-        (dm1, c) = g (m1, b)
-    in (M.union dm1 dm0, c)
+    let (d0, b) = f (m, a)
+        m1 = M.union d0 m
+        (d1, c) = g (m1, b)
+    in (M.union d1 d0, c)
 
 (>>=)
     :: Ord k
@@ -1085,10 +1085,10 @@ after g f (m, a) =
     -> (a -> ImperativeM k v b)
     -> ImperativeM k v b
 act >>= f = ImperativeM (\m ->
-    let (dm0, x) = runImperativeM act m
-        m1 = M.union dm0 m
-        (dm1, y) = runImperativeM (f x) m1
-    in (M.union dm1 dm0, y))
+    let (d0, x) = runImperativeM act m
+        m1 = M.union d0 m
+        (d1, y) = runImperativeM (f x) m1
+    in (M.union d1 d0, y))
 \end{lstlisting}
 В обоих случаях сначала выполняется первое действие, его дельта накладывается на память, затем выполняется второе действие, и дельты объединяются с приоритетом второй.
 

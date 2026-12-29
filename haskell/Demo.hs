@@ -53,22 +53,22 @@ fibonacciList n =
     )
 
 arrayIndex :: String -> Int -> String
-arrayIndex s i = s ++ "[" ++ (show i) ++ "]"
+arrayIndex a i = a ++ "[" ++ (show i) ++ "]"
 
 toArray :: String -> Action String a [a] Int
-toArray s (s0, xs) = let
-    as = zipWith f xs [0..]
-    f x i = poke2 (arrayIndex s i) x
-  in (mergeN as #> load (length xs)) (s0, xs)
+toArray a (m0, xs) = let
+    ps = zipWith f xs [0..]
+    f x i = poke2 (arrayIndex a i) x
+  in (mergeN ps #> load (length xs)) (m0, xs)
 
 fromArray :: String -> Action String a Int [a]
-fromArray s (s0, n) = let
-    actions = map f [0 .. n-1]
-    f i = peek (arrayIndex s i)
-  in (mergeN actions) (s0, n)
+fromArray a (m0, n) = let
+    ps = map f [0 .. n-1]
+    f i = peek (arrayIndex a i)
+  in (mergeN ps) (m0, n)
 
 arrayItemRef :: Ord k => String -> k -> Action k Int a String
-arrayItemRef arrayName indexName = peek indexName #> dip1 (arrayIndex arrayName)
+arrayItemRef a i = peek i #> dip1 (arrayIndex a)
 
 sort xs =
     call (

@@ -6,8 +6,6 @@ module ImperativeEdsl
     , peek
     , poke
     , poke2
-    , exists
-    , peek2
     , peeki
     , pokei
     , load
@@ -43,32 +41,32 @@ run
     => Action k v a b
     -> Store k v a
     -> Store k v b
-run f (s0, x) = (s1, y) where
-    (ds0, y) = f (s0, x)
-    s1 = M.union ds0 s0
+run f (m0, x) = (m1, y) where
+    (d0, y) = f (m0, x)
+    m1 = M.union d0 m0
 
 peek :: Ord k => k -> Action k v a v
-peek k (s, _) = (M.empty, s ! k)
+peek k (m, _) = (M.empty, m ! k)
 
 poke :: Ord k => k -> Action k v v ()
 poke k (_, x) = (M.singleton k x, ())
 
 poke2 :: Ord k => k -> v -> Action k v a ()
-poke2 k x (s, _) = (M.singleton k x, ())
+poke2 k v (m, _) = (M.singleton k v, ())
 
 exists :: Ord k => k -> Action k v a Bool
-exists k (s, _) = (M.empty, M.member k s)
+exists k (m, _) = (M.empty, M.member k m)
 
 peek2 :: Ord k => k -> v -> Action k v a v
-peek2 k def (s, _) = (M.empty, M.findWithDefault def k s)
+peek2 k v0 (m, _) = (M.empty, M.findWithDefault v0 k m)
 
 peeki :: Ord k => Action k v a k -> Action k v a v
-peeki getKey (s, x) = (ds, s ! k) where
-    (ds, k) = getKey (s, x)
+peeki getKey (m, x) = (d, m ! k) where
+    (d, k) = getKey (m, x)
 
 pokei :: Ord k => Action k v v k -> Action k v v ()
-pokei getKey (s, x) = (M.union (M.singleton k x) ds, ()) where
-    (ds, k) = getKey (s, x)
+pokei getKey (m, x) = (M.union (M.singleton k x) d, ()) where
+    (d, k) = getKey (m, x)
 
 load :: a -> Action k v t a
 load x = dip1 (const x)
@@ -87,10 +85,10 @@ after
     => Action k v b c
     -> Action k v a b
     -> Action k v a c
-after g f (s0, x) = (M.union ds1 ds0, z) where
-    (ds0, y) = f (s0, x)
-    s1 = M.union ds0 s0
-    (ds1, z) = g (s1, y)
+after g f (m0, x) = (M.union d1 d0, z) where
+    (d0, y) = f (m0, x)
+    m1 = M.union d0 m0
+    (d1, z) = g (m1, y)
 
 infixl 1 #>
 (#>)
@@ -114,20 +112,20 @@ merge2
     -> Action k v t a
     -> Action k v t b
     -> Action k v t c
-merge2 op f g (s0, x) = (M.union ds1 ds0, op y z) where
-    (ds0, y) = f (s0, x)
-    s1 = M.union ds0 s0
-    (ds1, z) = g (s1, x)
+merge2 op f g (m0, x) = (M.union d1 d0, op y z) where
+    (d0, y) = f (m0, x)
+    m1 = M.union d0 m0
+    (d1, z) = g (m1, x)
 
 mergeN :: Ord k => [Action k v t a] -> Action k v t [a]
-mergeN actions = foldr (merge2 (:)) (load []) actions
+mergeN ps = foldr (merge2 (:)) (load []) ps
 
 call :: Action k v a b -> Action k v a b
-call p (s0, x) = (M.empty, y) where
-    (_, y) = p (s0, x)
+call p (m0, x) = (M.empty, y) where
+    (_, y) = p (m0, x)
 
 callN :: Ord k => [Action k v t a] -> Action k v t [a]
-callN actions = mergeN (map call actions)
+callN ps = mergeN (map call ps)
 
 sequential :: Ord k => [Action k v a a] -> Action k v a a
 sequential = foldr (#>) nop
@@ -137,16 +135,16 @@ hiding
     => [k]
     -> Action k v a b
     -> Action k v a b
-hiding ks action (s0, x) = (M.withoutKeys ds (S.fromList ks), y) where
-    (ds, y) = action (s0, x)
+hiding ks p (m0, x) = (M.withoutKeys d (S.fromList ks), y) where
+    (d, y) = p (m0, x)
 
 keeping
     :: Ord k
     => [k]
     -> Action k v a b
     -> Action k v a b
-keeping ks action (s0, x) = (M.restrictKeys ds (S.fromList ks), y) where
-    (ds, y) = action (s0, x)
+keeping ks p (m0, x) = (M.restrictKeys d (S.fromList ks), y) where
+    (d, y) = p (m0, x)
 
 branch
     :: Ord k
@@ -154,18 +152,18 @@ branch
     -> Action k v a b
     -> Action k v a b
     -> Action k v a b
-branch c p q (s0, x) = (M.union ds1 ds0, y) where
-    (ds0, b) = c (s0, x)
-    s1 = M.union ds0 s0
+branch c p q (m0, x) = (M.union d1 d0, y) where
+    (d0, b) = c (m0, x)
+    m1 = M.union d0 m0
     r = if b then p else q
-    (ds1, y) = r (s1, x)
+    (d1, y) = r (m1, x)
 
 while
     :: Ord k
     => Action k v a Bool
     -> Action k v a a
     -> Action k v a a
-while c body =
-    let loop = branch c (body #> loop) nop
-    in loop
+while c p =
+    let w = branch c (p #> w) nop
+    in w
 

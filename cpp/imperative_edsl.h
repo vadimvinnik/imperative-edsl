@@ -11,33 +11,33 @@ namespace ImperativeEdsl {
 
 namespace map {
     template<typename K, typename V>
-    std::map<K, V> unionl(const std::map<K, V>& m2, const std::map<K, V>& m1) {
-        std::map<K, V> result = m1;
-        for (const auto& [k, v] : m2) {
-            result[k] = v;
+    std::map<K, V> unionl(const std::map<K, V>& m1, const std::map<K, V>& m2) {
+        std::map<K, V> r = m2;
+        for (const auto& [k, v] : m1) {
+            r[k] = v;
         }
-        return result;
+        return r;
     }
 
     template<typename K, typename V>
-    std::map<K, V> without(const std::map<K, V>& m, const std::vector<K>& keys) {
-        std::map<K, V> result = m;
-        for (const auto& k : keys) {
-            result.erase(k);
+    std::map<K, V> without(const std::map<K, V>& m, const std::vector<K>& ks) {
+        std::map<K, V> r = m;
+        for (const auto& k : ks) {
+            r.erase(k);
         }
-        return result;
+        return r;
     }
 
     template<typename K, typename V>
-    std::map<K, V> restrict(const std::map<K, V>& m, const std::vector<K>& keys) {
-        std::map<K, V> result;
-        for (const auto& k : keys) {
+    std::map<K, V> restrict(const std::map<K, V>& m, const std::vector<K>& ks) {
+        std::map<K, V> r;
+        for (const auto& k : ks) {
             auto it = m.find(k);
             if (it != m.end()) {
-                result[k] = it->second;
+                r[k] = it->second;
             }
         }
-        return result;
+        return r;
     }
 }
 
@@ -52,8 +52,8 @@ struct Store {
     Store(const std::map<K, V>& m, const A& v) : memory(m), value(v) {}
 };
 
-template<typename K, typename V>
-Store<K, V, unit> initial() { return {}; }
+template<typename K, typename V, typename A = unit>
+Store<K, V, A> initial() { return {}; }
 
 template<typename K, typename V, typename A, typename B>
 using Action = std::function<Store<K, V, B>(const Store<K, V, A>&)>;
@@ -87,27 +87,26 @@ Action<K, V, A, bool> exists(const K& k) {
 }
 
 template<typename K, typename V, typename A>
-Action<K, V, A, V> peek2(const K& k, const V& defaultValue) {
-    return [k, defaultValue](const Store<K, V, A>& s) -> Store<K, V, V> {
+Action<K, V, A, V> peek2(const K& k, const V& v0) {
+    return [k, v0](const Store<K, V, A>& s) -> Store<K, V, V> {
         auto it = s.memory.find(k);
-        return Store<K, V, V>({}, it != s.memory.end() ? it->second : defaultValue);
+        return Store<K, V, V>({}, it != s.memory.end() ? it->second : v0);
     };
 }
 
 template<typename K, typename V, typename A>
 Action<K, V, A, V> peeki(const Action<K, V, A, K>& getKey) {
     return [getKey](const Store<K, V, A>& s) -> Store<K, V, V> {
-        auto [ds, k] = getKey(s);
-        return Store<K, V, V>(ds, s.memory.at(k));
+        auto [d, k] = getKey(s);
+        return Store<K, V, V>(d, s.memory.at(k));
     };
 }
 
 template<typename K, typename V>
 Action<K, V, V, unit> pokei(const Action<K, V, V, K>& getKey) {
     return [getKey](const Store<K, V, V>& s) -> Store<K, V, unit> {
-        auto [ds, k] = getKey(s);
-        auto changes = map::unionl(ds, std::map<K, V>{{k, s.value}});
-        return Store<K, V, unit>(changes, unit{});
+        auto [d, k] = getKey(s);
+        return Store<K, V, unit>(map::unionl(std::map<K, V>{{k, s.value}}, d), unit{});
     };
 }
 
@@ -143,10 +142,10 @@ Action<K, V, A, C> operator>>(
     const Action<K, V, B, C>& g
 ) {
     return [f, g](const Store<K, V, A>& s0) -> Store<K, V, C> {
-        auto [ds0, y] = f(s0);
-        auto s1 = Store<K, V, B>(map::unionl(ds0, s0.memory), y);
-        auto [ds1, z] = g(s1);
-        return Store<K, V, C>(map::unionl(ds1, ds0), z);
+        auto [d0, y] = f(s0);
+        auto s1 = Store<K, V, B>(map::unionl(d0, s0.memory), y);
+        auto [d1, z] = g(s1);
+        return Store<K, V, C>(map::unionl(d1, d0), z);
     };
 }
 
@@ -157,116 +156,116 @@ Action<K, V, T, C> merge2(
     const Action<K, V, T, B>& g
 ) {
     return [op, f, g](const Store<K, V, T>& s0) -> Store<K, V, C> {
-        auto [ds0, y] = f(s0);
-        auto s1 = Store<K, V, T>(map::unionl(ds0, s0.memory), s0.value);
-        auto [ds1, z] = g(s1);
-        return Store<K, V, C>(map::unionl(ds1, ds0), op(y, z));
+        auto [d0, y] = f(s0);
+        auto s1 = Store<K, V, T>(map::unionl(d0, s0.memory), s0.value);
+        auto [d1, z] = g(s1);
+        return Store<K, V, C>(map::unionl(d1, d0), op(y, z));
     };
 }
 
 template<typename K, typename V, typename T, typename A>
-Action<K, V, T, std::vector<A>> mergeN(const std::vector<Action<K, V, T, A>>& actions) {
-    Action<K, V, T, std::vector<A>> result = load<K, V, T, std::vector<A>>(std::vector<A>{});
+Action<K, V, T, std::vector<A>> mergeN(const std::vector<Action<K, V, T, A>>& ps) {
+    Action<K, V, T, std::vector<A>> r = load<K, V, T, std::vector<A>>(std::vector<A>{});
 
-    for (auto it = actions.rbegin(); it != actions.rend(); ++it) {
-        result = merge2<K, V, T, A, std::vector<A>, std::vector<A>>(
+    for (auto it = ps.rbegin(); it != ps.rend(); ++it) {
+        r = merge2<K, V, T, A, std::vector<A>, std::vector<A>>(
             [](const A& x, const std::vector<A>& xs) {
-                std::vector<A> result = xs;
-                result.insert(result.begin(), x);
-                return result;
+                std::vector<A> r = xs;
+                r.insert(r.begin(), x);
+                return r;
             },
             *it,
-            result
+            r
         );
     }
 
-    return result;
+    return r;
 }
 
 template<typename K, typename V, typename T, typename A>
-Action<K, V, T, std::vector<A>> callN(const std::vector<Action<K, V, T, A>>& actions) {
-    std::vector<Action<K, V, T, A>> called;
-    called.reserve(actions.size());
-    for (const auto& action : actions) {
-        called.push_back(call(action));
+Action<K, V, T, std::vector<A>> callN(const std::vector<Action<K, V, T, A>>& ps) {
+    std::vector<Action<K, V, T, A>> qs;
+    qs.reserve(ps.size());
+    for (const auto& p : ps) {
+        qs.push_back(call(p));
     }
-    return mergeN(called);
+    return mergeN(qs);
 }
 
 template<typename K, typename V, typename A, typename B>
-Action<K, V, A, B> call(const Action<K, V, A, B>& action) {
-    return [action](const Store<K, V, A>& s0) -> Store<K, V, B> {
-        auto [_, y] = action(s0);
+Action<K, V, A, B> call(const Action<K, V, A, B>& p) {
+    return [p](const Store<K, V, A>& s0) -> Store<K, V, B> {
+        auto [_, y] = p(s0);
         return Store<K, V, B>({}, y);
     };
 }
 
 template<typename K, typename V, typename A>
-Action<K, V, A, A> sequential(const std::vector<Action<K, V, A, A>>& actions) {
-    Action<K, V, A, A> result = nop<K, V, A>();
-    for (const auto& action : actions) {
-        result = result >> action;
+Action<K, V, A, A> sequential(const std::vector<Action<K, V, A, A>>& ps) {
+    Action<K, V, A, A> r = nop<K, V, A>();
+    for (const auto& p : ps) {
+        r = r >> p;
     }
-    return result;
+    return r;
 }
 
 template<typename K, typename V, typename A, typename B>
 Action<K, V, A, B> hiding(
-    const std::vector<K>& keys,
-    const Action<K, V, A, B>& action
+    const std::vector<K>& ks,
+    const Action<K, V, A, B>& p
 ) {
-    return [keys, action](const Store<K, V, A>& s0) -> Store<K, V, B> {
-        auto [ds, y] = action(s0);
-        return Store<K, V, B>(map::without(ds, keys), y);
+    return [ks, p](const Store<K, V, A>& s0) -> Store<K, V, B> {
+        auto [d, y] = p(s0);
+        return Store<K, V, B>(map::without(d, ks), y);
     };
 }
 
 template<typename K, typename V, typename A, typename B>
 Action<K, V, A, B> keeping(
-    const std::vector<K>& keys,
-    const Action<K, V, A, B>& action
+    const std::vector<K>& ks,
+    const Action<K, V, A, B>& p
 ) {
-    return [keys, action](const Store<K, V, A>& s0) -> Store<K, V, B> {
-        auto [ds, y] = action(s0);
-        return Store<K, V, B>(map::restrict(ds, keys), y);
+    return [ks, p](const Store<K, V, A>& s0) -> Store<K, V, B> {
+        auto [d, y] = p(s0);
+        return Store<K, V, B>(map::restrict(d, ks), y);
     };
 }
 
 template<typename K, typename V, typename A, typename B>
 Action<K, V, A, B> branch(
-    const Action<K, V, A, bool>& condition,
-    const Action<K, V, A, B>& thenAction,
-    const Action<K, V, A, B>& elseAction
+    const Action<K, V, A, bool>& c,
+    const Action<K, V, A, B>& p,
+    const Action<K, V, A, B>& q
 ) {
-    return [condition, thenAction, elseAction](const Store<K, V, A>& s0) -> Store<K, V, B> {
-        auto [ds0, b] = condition(s0);
-        auto s1 = Store<K, V, A>(map::unionl(ds0, s0.memory), s0.value);
-        const auto& chosen = b ? thenAction : elseAction;
-        auto [ds1, y] = chosen(s1);
-        return Store<K, V, B>(map::unionl(ds1, ds0), y);
+    return [c, p, q](const Store<K, V, A>& s0) -> Store<K, V, B> {
+        auto [d0, b] = c(s0);
+        auto s1 = Store<K, V, A>(map::unionl(d0, s0.memory), s0.value);
+        const auto& r = b ? p : q;
+        auto [d1, y] = r(s1);
+        return Store<K, V, B>(map::unionl(d1, d0), y);
     };
 }
 
 template<typename K, typename V, typename A>
 Action<K, V, A, A> while_do(
-    const Action<K, V, A, bool>& condition,
-    const Action<K, V, A, A>& body
+    const Action<K, V, A, bool>& c,
+    const Action<K, V, A, A>& p
 ) {
-    return [condition, body](const Store<K, V, A>& s0) -> Store<K, V, A> {
-        Store<K, V, A> current = s0;
-        std::map<K, V> delta {};
+    return [c, p](const Store<K, V, A>& s0) -> Store<K, V, A> {
+        Store<K, V, A> s = s0;
+        std::map<K, V> d {};
         while (true) {
-            const auto [ds0, b] = condition(current);
-            delta = map::unionl(ds0, delta);
+            const auto [d0, b] = c(s);
+            d = map::unionl(d0, d);
 
             if (!b) {
-                return Store<K, V, A>(delta, current.value);
+                return Store<K, V, A>(d, s.value);
             }
 
-            const auto s1 = Store<K, V, A>(map::unionl(ds0, current.memory), current.value);
-            const auto [ds1, y] = body(s1);
-            delta = map::unionl(ds1, delta);
-            current = Store<K, V, A>(map::unionl(ds1, s1.memory), y);
+            const auto s1 = Store<K, V, A>(map::unionl(d0, s.memory), s.value);
+            const auto [d1, y] = p(s1);
+            d = map::unionl(d1, d);
+            s = Store<K, V, A>(map::unionl(d1, s1.memory), y);
         }
     };
 }

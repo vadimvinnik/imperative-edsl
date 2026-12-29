@@ -6,46 +6,46 @@
 
 using namespace ImperativeEdsl;
 
-std::string arrayIndex(const std::string& s, int i) {
-    return s + "[" + std::to_string(i) + "]";
+std::string arrayIndex(const std::string& a, int i) {
+    return a + "[" + std::to_string(i) + "]";
 }
 
 template<typename T>
-Action<std::string, T, std::vector<T>, int> toArray(const std::string& s) {
-    return [s](const Store<std::string, T, std::vector<T>>& store) -> Store<std::string, T, int> {
-        std::vector<Action<std::string, T, std::vector<T>, unit>> actions;
-        actions.reserve(store.value.size());
-        for (size_t i = 0; i < store.value.size(); ++i) {
-            actions.push_back(poke2<std::string, T, std::vector<T>>(arrayIndex(s, i), store.value[i]));
+Action<std::string, T, std::vector<T>, int> toArray(const std::string& a) {
+    return [a](const Store<std::string, T, std::vector<T>>& s0) -> Store<std::string, T, int> {
+        std::vector<Action<std::string, T, std::vector<T>, unit>> ps;
+        ps.reserve(s0.value.size());
+        for (size_t i = 0; i < s0.value.size(); ++i) {
+            ps.push_back(poke2<std::string, T, std::vector<T>>(arrayIndex(a, i), s0.value[i]));
         }
-        auto result = mergeN(actions) >> load<std::string, T, std::vector<unit>, int>(static_cast<int>(store.value.size()));
-        return result(Store<std::string, T, std::vector<T>>(store.memory, store.value));
+        auto r = mergeN(ps) >> load<std::string, T, std::vector<unit>, int>(static_cast<int>(s0.value.size()));
+        return r(Store<std::string, T, std::vector<T>>(s0.memory, s0.value));
     };
 }
 
 template<typename T>
-Action<std::string, T, int, std::vector<T>> fromArray(const std::string& s) {
-    return [s](const Store<std::string, T, int>& store) -> Store<std::string, T, std::vector<T>> {
-        std::vector<Action<std::string, T, int, T>> actions;
-        actions.reserve(store.value);
-        for (int i = 0; i < store.value; ++i) {
-            actions.push_back(peek<std::string, T, int>(arrayIndex(s, i)));
+Action<std::string, T, int, std::vector<T>> fromArray(const std::string& a) {
+    return [a](const Store<std::string, T, int>& s0) -> Store<std::string, T, std::vector<T>> {
+        std::vector<Action<std::string, T, int, T>> ps;
+        ps.reserve(s0.value);
+        for (int i = 0; i < s0.value; ++i) {
+            ps.push_back(peek<std::string, T, int>(arrayIndex(a, i)));
         }
-        return mergeN(actions)(store);
+        return mergeN(ps)(s0);
     };
 }
 
 template<typename T, typename A>
 Action<std::string, T, A, std::string> arrayItemRef(
-    const std::string& arrayName,
-    const std::string& indexName
+    const std::string& a,
+    const std::string& i
 ) {
-    return peek<std::string, T, A>(indexName) >> 
-           dip1<std::string, T, int, std::string>([arrayName](int idx) { return arrayIndex(arrayName, idx); });
+    return peek<std::string, T, A>(i) >> 
+           dip1<std::string, T, int, std::string>([a](int idx) { return arrayIndex(a, idx); });
 }
 
 std::vector<int> sort(const std::vector<int>& xs) {
-    auto sortAction =
+    auto p =
         load<std::string, int, unit, std::vector<int>>(xs) >>
         toArray<int>("data") >>
         poke<std::string, int>("n") >>
@@ -98,8 +98,8 @@ std::vector<int> sort(const std::vector<int>& xs) {
         peek<std::string, int, unit>("n") >>
         fromArray<int>("data");
 
-    auto result = call(sortAction)(initial<std::string, int>());
-    return result.value;
+    auto s = call(p)(initial<std::string, int>());
+    return s.value;
 }
 
 int main() {

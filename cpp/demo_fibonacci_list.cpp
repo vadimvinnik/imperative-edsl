@@ -6,7 +6,7 @@
 using namespace ImperativeEdsl;
 
 std::vector<int> fibonacciList(int n) {
-    auto fibListAction =
+    auto p =
         load<std::string, int, unit, int>(0) >>
         poke<std::string, int>("x") >>
         load<std::string, int, unit, int>(1) >>
@@ -18,9 +18,9 @@ std::vector<int> fibonacciList(int n) {
             peek<std::string, int, std::vector<int>>("n") >> dip1<std::string, int, int, bool>([](int x) { return x != 0; }),
             merge2<std::string, int, std::vector<int>, int, std::vector<int>, std::vector<int>>(
                 [](int x, const std::vector<int>& xs) {
-                    std::vector<int> result = xs;
-                    result.push_back(x);
-                    return result;
+                    std::vector<int> ys = xs;
+                    ys.push_back(x);
+                    return ys;
                 },
 
                 merge2<std::string, int, std::vector<int>, int, int, int>(
@@ -45,8 +45,8 @@ std::vector<int> fibonacciList(int n) {
             )
         );
 
-    auto result = call(fibListAction)(initial<std::string, int>());
-    return result.value;
+    auto s = call(p)(initial<std::string, int>());
+    return s.value;
 }
 
 int main() {

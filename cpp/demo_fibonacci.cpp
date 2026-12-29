@@ -5,7 +5,7 @@
 using namespace ImperativeEdsl;
 
 int fibonacci(int n) {
-    Action<std::string, int, unit, int> fibAction =
+    Action<std::string, int, unit, int> p =
         load<std::string, int, unit, int>(0) >>
         poke<std::string, int>("x") >>
         load<std::string, int, unit, int>(1) >>
@@ -33,8 +33,8 @@ int fibonacci(int n) {
         ) >>
         peek<std::string, int, unit>("x");
 
-    auto result = call(fibAction)(initial<std::string, int>());
-    return result.value;
+    auto s = call(p)(initial<std::string, int>());
+    return s.value;
 }
 
 int main() {
