@@ -6,6 +6,8 @@ module ImperativeEdsl
     , peek
     , poke
     , poke2
+    , exists
+    , peek2
     , peeki
     , pokei
     , load

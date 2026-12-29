@@ -6,14 +6,15 @@
 #include <functional>
 #include <algorithm>
 #include <iostream>
+#include <string>
 
 namespace ImperativeEdsl {
 
 namespace map {
     template<typename K, typename V>
-    std::map<K, V> unionl(const std::map<K, V>& m1, const std::map<K, V>& m2) {
-        std::map<K, V> r = m2;
-        for (const auto& [k, v] : m1) {
+    std::map<K, V> unionl(const std::map<K, V>& m2, const std::map<K, V>& m1) {
+        std::map<K, V> r = m1;
+        for (const auto& [k, v] : m2) {
             r[k] = v;
         }
         return r;
